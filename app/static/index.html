@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Universal Converter</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 16px 80px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  header h1 {
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #6ee7f7, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  header p {
+    margin-top: 8px;
+    color: #94a3b8;
+    font-size: 1rem;
+  }
+
+  .badges {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .badge {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: 0.75rem;
+    color: #94a3b8;
+  }
+
+  .card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 36px;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  /* Drop zone */
+  #drop-zone {
+    border: 2px dashed #334155;
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+  }
+
+  #drop-zone.drag-over {
+    border-color: #6ee7f7;
+    background: rgba(110,231,247,0.05);
+  }
+
+  #drop-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  #drop-zone .icon {
+    font-size: 2.5rem;
+    margin-bottom: 12px;
+  }
+
+  #drop-zone .hint {
+    color: #64748b;
+    font-size: 0.85rem;
+    margin-top: 6px;
+  }
+
+  /* File info */
+  #file-info {
+    display: none;
+    margin-top: 24px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: none;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #file-info.visible { display: flex; }
+
+  #file-info .file-icon { font-size: 1.6rem; }
+
+  #file-info .file-meta { flex: 1; min-width: 0; }
+
+  #file-info .file-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #file-info .file-size { color: #64748b; font-size: 0.78rem; margin-top: 2px; }
+
+  #file-info .remove-btn {
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 4px;
+    line-height: 1;
+    transition: color 0.15s;
+  }
+  #file-info .remove-btn:hover { color: #f87171; }
+
+  /* Format select */
+  .format-row {
+    margin-top: 24px;
+    display: none;
+  }
+  .format-row.visible { display: block; }
+
+  .format-row label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+    margin-bottom: 10px;
+  }
+
+  .format-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .fmt-btn {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    color: #94a3b8;
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .fmt-btn:hover { border-color: #6ee7f7; color: #6ee7f7; }
+
+  .fmt-btn.selected {
+    background: linear-gradient(135deg, #0ea5e9, #7c3aed);
+    border-color: transparent;
+    color: #fff;
+  }
+
+  /* Convert button */
+  #convert-btn {
+    margin-top: 28px;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0ea5e9, #7c3aed);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    display: none;
+    letter-spacing: 0.02em;
+  }
+
+  #convert-btn.visible { display: block; }
+  #convert-btn:hover { opacity: 0.9; }
+  #convert-btn:active { transform: scale(0.98); }
+  #convert-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Progress */
+  #progress-wrap {
+    margin-top: 20px;
+    display: none;
+  }
+  #progress-wrap.visible { display: block; }
+
+  .progress-bar-bg {
+    background: #0f172a;
+    border-radius: 99px;
+    height: 6px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #6ee7f7, #a78bfa);
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  #progress-label {
+    text-align: center;
+    font-size: 0.82rem;
+    color: #64748b;
+    margin-top: 8px;
+  }
+
+  /* Result */
+  #result {
+    margin-top: 20px;
+    display: none;
+  }
+  #result.visible { display: block; }
+
+  .result-success {
+    background: rgba(34,197,94,0.1);
+    border: 1px solid rgba(34,197,94,0.3);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .result-error {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 0.85rem;
+    color: #fca5a5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .result-success .dl-btn {
+    margin-left: auto;
+    background: #22c55e;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    padding: 8px 18px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: opacity 0.15s;
+  }
+  .result-success .dl-btn:hover { opacity: 0.85; }
+
+  /* Supported formats table */
+  .formats-info {
+    margin-top: 48px;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .formats-info h2 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 16px;
+  }
+
+  .category-block {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+  }
+
+  .category-block h3 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6ee7f7;
+    margin-bottom: 6px;
+  }
+
+  .category-block p {
+    font-size: 0.8rem;
+    color: #64748b;
+  }
+
+  .category-block .engine {
+    font-size: 0.72rem;
+    color: #a78bfa;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Universal Converter</h1>
+  <p>Convert documents, images, audio, and video — all in one place.</p>
+  <div class="badges">
+    <span class="badge">FFmpeg</span>
+    <span class="badge">ImageMagick</span>
+    <span class="badge">Pandoc</span>
+    <span class="badge">LibreOffice</span>
+    <span class="badge">Self-hosted</span>
+  </div>
+</header>
+
+<div class="card">
+  <!-- Drop Zone -->
+  <div id="drop-zone">
+    <input type="file" id="file-input" />
+    <div class="icon">📂</div>
+    <div><strong>Drop a file here</strong> or click to browse</div>
+    <div class="hint">Supports audio, video, images, office docs, and markup</div>
+  </div>
+
+  <!-- File Info -->
+  <div id="file-info">
+    <div class="file-icon" id="file-type-icon">📄</div>
+    <div class="file-meta">
+      <div class="file-name" id="file-name-label"></div>
+      <div class="file-size" id="file-size-label"></div>
+    </div>
+    <button class="remove-btn" id="remove-btn" title="Remove file">✕</button>
+  </div>
+
+  <!-- Format Picker -->
+  <div class="format-row" id="format-row">
+    <label>Convert to</label>
+    <div class="format-grid" id="format-grid"></div>
+  </div>
+
+  <!-- Convert Button -->
+  <button id="convert-btn">Convert</button>
+
+  <!-- Progress -->
+  <div id="progress-wrap">
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+    <div id="progress-label">Converting…</div>
+  </div>
+
+  <!-- Result -->
+  <div id="result"></div>
+</div>
+
+<!-- Supported formats reference -->
+<div class="formats-info">
+  <h2>Supported Conversions</h2>
+
+  <div class="category-block">
+    <h3>🎵 Audio</h3>
+    <p><strong>In:</strong> mp3, wav, flac, ogg, m4a, aac, opus, wma</p>
+    <p><strong>Out:</strong> mp3, wav, flac, ogg, m4a, aac, opus</p>
+    <div class="engine">Engine: FFmpeg</div>
+  </div>
+
+  <div class="category-block">
+    <h3>🎬 Video</h3>
+    <p><strong>In:</strong> mp4, avi, mkv, mov, webm, wmv, flv, m4v</p>
+    <p><strong>Out:</strong> mp4, avi, mkv, mov, webm, gif</p>
+    <div class="engine">Engine: FFmpeg</div>
+  </div>
+
+  <div class="category-block">
+    <h3>🖼️ Images</h3>
+    <p><strong>In:</strong> jpg, png, gif, bmp, tiff, webp, ico, svg</p>
+    <p><strong>Out:</strong> jpg, png, gif, bmp, tiff, webp, ico, pdf</p>
+    <div class="engine">Engine: ImageMagick</div>
+  </div>
+
+  <div class="category-block">
+    <h3>📄 PDF</h3>
+    <p><strong>In:</strong> pdf</p>
+    <p><strong>Out:</strong> jpg, png, gif, bmp, tiff, webp</p>
+    <div class="engine">Engine: ImageMagick</div>
+  </div>
+
+  <div class="category-block">
+    <h3>🗂️ Office Documents</h3>
+    <p><strong>In:</strong> doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf</p>
+    <p><strong>Out:</strong> pdf, docx, odt, xlsx, ods, pptx, odp, html, txt</p>
+    <div class="engine">Engine: LibreOffice</div>
+  </div>
+
+  <div class="category-block">
+    <h3>✍️ Markup / Text</h3>
+    <p><strong>In:</strong> md, rst, html, txt, epub</p>
+    <p><strong>Out:</strong> html, docx, odt, md, rst, txt, epub, pdf</p>
+    <div class="engine">Engine: Pandoc (PDF via LibreOffice)</div>
+  </div>
+</div>
+
+<script>
+  const dropZone   = document.getElementById('drop-zone');
+  const fileInput  = document.getElementById('file-input');
+  const fileInfo   = document.getElementById('file-info');
+  const fileIcon   = document.getElementById('file-type-icon');
+  const fileName   = document.getElementById('file-name-label');
+  const fileSize   = document.getElementById('file-size-label');
+  const removeBtn  = document.getElementById('remove-btn');
+  const formatRow  = document.getElementById('format-row');
+  const formatGrid = document.getElementById('format-grid');
+  const convertBtn = document.getElementById('convert-btn');
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressFill = document.getElementById('progress-fill');
+  const progressLabel = document.getElementById('progress-label');
+  const resultDiv  = document.getElementById('result');
+
+  let selectedFile = null;
+  let selectedFmt  = null;
+  let downloadUrl  = null;
+
+  const ICONS = {
+    audio:  '🎵', video: '🎬', image: '🖼️',
+    pdf:    '📑', office: '🗂️', markup: '✍️',
+  };
+
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  async function loadFormats(ext) {
+    const resp = await fetch(`/formats?ext=${encodeURIComponent(ext)}`);
+    return resp.json();
+  }
+
+  async function handleFile(file) {
+    selectedFile = file;
+    selectedFmt  = null;
+    resetResult();
+
+    fileName.textContent = file.name;
+    fileSize.textContent = fmtSize(file.size);
+
+    const ext = file.name.split('.').pop().toLowerCase();
+    const data = await loadFormats(ext);
+
+    fileIcon.textContent = ICONS[data.category] || '📄';
+    fileInfo.classList.add('visible');
+
+    formatGrid.innerHTML = '';
+    if (data.output_formats && data.output_formats.length > 0) {
+      data.output_formats.forEach(fmt => {
+        const btn = document.createElement('button');
+        btn.className = 'fmt-btn';
+        btn.textContent = fmt;
+        btn.addEventListener('click', () => selectFmt(fmt, btn));
+        formatGrid.appendChild(btn);
+      });
+      formatRow.classList.add('visible');
+    } else {
+      formatRow.classList.remove('visible');
+      resultDiv.classList.add('visible');
+      resultDiv.innerHTML = `<div class="result-error">⚠️ Unsupported file type: .${ext}</div>`;
+    }
+
+    convertBtn.classList.remove('visible');
+  }
+
+  function selectFmt(fmt, btn) {
+    selectedFmt = fmt;
+    document.querySelectorAll('.fmt-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    convertBtn.classList.add('visible');
+    resetResult();
+  }
+
+  function resetResult() {
+    resultDiv.classList.remove('visible');
+    resultDiv.innerHTML = '';
+    progressWrap.classList.remove('visible');
+    progressFill.style.width = '0%';
+    if (downloadUrl) {
+      URL.revokeObjectURL(downloadUrl);
+      downloadUrl = null;
+    }
+  }
+
+  async function doConvert() {
+    if (!selectedFile || !selectedFmt) return;
+
+    convertBtn.disabled = true;
+    progressWrap.classList.add('visible');
+    progressLabel.textContent = 'Uploading…';
+
+    // Animate progress (indeterminate feel)
+    let pct = 0;
+    const ticker = setInterval(() => {
+      pct = Math.min(pct + (pct < 70 ? 3 : 0.5), 90);
+      progressFill.style.width = pct + '%';
+      if (pct >= 70) progressLabel.textContent = 'Converting…';
+    }, 200);
+
+    try {
+      const form = new FormData();
+      form.append('file', selectedFile);
+      form.append('target_format', selectedFmt);
+
+      const resp = await fetch('/convert', { method: 'POST', body: form });
+
+      clearInterval(ticker);
+      progressFill.style.width = '100%';
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+        throw new Error(err.detail || resp.statusText);
+      }
+
+      const blob = await resp.blob();
+      downloadUrl = URL.createObjectURL(blob);
+      const outName = selectedFile.name.replace(/\.[^.]+$/, '') + '.' + selectedFmt;
+
+      progressLabel.textContent = 'Done!';
+      resultDiv.classList.add('visible');
+      resultDiv.innerHTML = `
+        <div class="result-success">
+          <div>
+            <strong>${outName}</strong><br>
+            <span style="color:#86efac;font-size:0.8rem">${fmtSize(blob.size)}</span>
+          </div>
+          <a class="dl-btn" href="${downloadUrl}" download="${outName}">⬇ Download</a>
+        </div>`;
+    } catch (err) {
+      clearInterval(ticker);
+      progressFill.style.width = '0%';
+      progressWrap.classList.remove('visible');
+      resultDiv.classList.add('visible');
+      resultDiv.innerHTML = `<div class="result-error">❌ ${err.message}</div>`;
+    } finally {
+      convertBtn.disabled = false;
+    }
+  }
+
+  // Events
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  removeBtn.addEventListener('click', () => {
+    selectedFile = null;
+    selectedFmt  = null;
+    fileInput.value = '';
+    fileInfo.classList.remove('visible');
+    formatRow.classList.remove('visible');
+    convertBtn.classList.remove('visible');
+    resetResult();
+  });
+
+  convertBtn.addEventListener('click', doConvert);
+</script>
+</body>
+</html>
